@@ -291,3 +291,5 @@ st.markdown("<div class='app-topbar'><b>California Road Accidents</b> &middot; 2
 
 # ---------------------------------------- sidebar offset for bars -
 st.markdown("<style>[data-testid=stSidebar][aria-expanded=true] ~ * .app-topbar{left:300px;padding-left:1rem;}[data-testid=stSidebar][aria-expanded=true] ~ * .app-footer{left:300px;}.stApp:has([data-testid=stSidebar][aria-expanded=true]) .app-topbar{left:300px;padding-left:1rem;}.stApp:has([data-testid=stSidebar][aria-expanded=true]) .app-footer{left:300px;}</style>", unsafe_allow_html=True)
+
+st.markdown("<style>.app-topbar{justify-content:center;}@media(min-width:900px){.app-footer{padding-left:310px;}}</style>", unsafe_allow_html=True)
