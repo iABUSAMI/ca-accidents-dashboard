@@ -114,8 +114,8 @@ header[data-testid=stHeader] { background: transparent; }
 </style>
 """
 # Streamlit cannot switch its own theme from Python, so the in-app switch repaints the page with these colours.
-P = ({"OUTLINE": "#55616E", "BG": "#0E1117", "TEXT": "#FAFAFA", "SIDE": "#161B22", "FIELD": "#262730", "MUTED2": "#9AA5B1"} if DARK else
-     {"OUTLINE": "#B3BCC6", "BG": "#FFFFFF", "TEXT": "#1F2933", "SIDE": "#F6F7F9", "FIELD": "#EEF1F5", "MUTED2": "#5B6672"})
+P = ({"MAPFILTER": "contrast(.72) brightness(1.5)", "OUTLINE": "#55616E", "BG": "#0E1117", "TEXT": "#FAFAFA", "SIDE": "#161B22", "FIELD": "#262730", "MUTED2": "#9AA5B1"} if DARK else
+     {"MAPFILTER": "none", "OUTLINE": "#B3BCC6", "BG": "#FFFFFF", "TEXT": "#1F2933", "SIDE": "#F6F7F9", "FIELD": "#EEF1F5", "MUTED2": "#5B6672"})
 CSS += """
 <style>
 .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] { background: __BG__; color: __TEXT__; }
@@ -147,6 +147,8 @@ div[data-baseweb="popover"] li, div[data-baseweb="popover"] [role="option"], div
 [role="listbox"] [role="option"], [role="listbox"] [role="option"] * { color: __TEXT__ !important; }
 [role="listbox"] [role="option"][aria-selected="true"], [role="listbox"] [role="option"]:hover { background: rgba(128,128,128,.25) !important; }
 .stApp [data-testid="stAlert"] p { color: inherit; }
+/* dark mode: lift the near-black dark base map to dark grey */
+.maplibregl-canvas { filter: __MAPFILTER__; }
 </style>
 """
 for key, value in {**TOKENS, **P}.items():
@@ -169,21 +171,6 @@ def card(col, fig, caption=None, height=360):
         if caption:
             st.caption(caption)
 
-
-# Dark grey base map for dark mode: CARTO's dark tiles with the black lifted to dark grey (plain "darkmatter" is nearly black).
-# The tile address can be replaced (used only for testing without internet access).
-import os
-DARK_TILES = os.environ.get("MAP_TILES", "https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png")
-DARK_MAP_STYLE = {
-    "version": 8,
-    "sources": {"base": {"type": "raster", "tiles": [DARK_TILES], "tileSize": 256,
-                         "attribution": "&copy; OpenStreetMap contributors &copy; CARTO"}},
-    "layers": [
-        {"id": "bg", "type": "background", "paint": {"background-color": "#3a4047"}},
-        {"id": "base", "type": "raster", "source": "base",
-         "paint": {"raster-brightness-min": 0.22, "raster-brightness-max": 1, "raster-contrast": 0.1}},
-    ],
-}
 
 BLUE, ORANGE, RED = "#3b6ea5", "#e8a33d", "#c0392b"
 SEV_COLORS = {1: "#2a9d8f", 2: BLUE, 3: ORANGE, 4: RED}
@@ -378,7 +365,7 @@ elif page == "Where":
                          zoom=5, center=dict(lat=36.8, lon=-119.6), opacity=0.6,
                          title="Accident locations (random sample of up to 15,000)",
                          labels={"color": "Severity"})
-    fig.update_layout(map_style=DARK_MAP_STYLE if DARK else "carto-positron")
+    fig.update_layout(map_style="carto-darkmatter" if DARK else "carto-positron")
     card(c1, fig, "Zoom and pan with the mouse; hover over a point for county and duration.", 520)
 
     # 5. bar chart: top counties
