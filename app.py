@@ -367,7 +367,7 @@ elif page == "Where":
                          labels={"color": "Severity"})
     fig.update_layout(map_style="carto-darkmatter" if DARK else "carto-positron")
     # draw the dots under the map's place and water names so that the labels stay readable
-    fig.update_traces(below="waterway_label")
+    fig.update_traces(below="waterway_label", marker=dict(size=4, opacity=0.5))
     card(c1, fig, "Zoom and pan with the mouse; hover over a point for county and duration.", 520)
 
     # 5. bar chart: top counties
