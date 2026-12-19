@@ -9,6 +9,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+import streamlit.components.v1 as components
 
 st.set_page_config(page_title="California Road Accidents", page_icon="🚦", layout="wide")
 
@@ -380,6 +381,21 @@ elif page == "Where":
                                   bgcolor="rgba(128,128,128,.15)", bordercolor="rgba(128,128,128,.6)", borderwidth=1,
                                   font=dict(size=15), itemclick="toggle", itemdoubleclick="toggleothers"))
     card(c1, fig, "Zoom and pan with the mouse; hover over a point for county and duration.", 520)
+    # Limit the map zoom: street level (zoom 11) is close enough for 15,000 sampled points,
+    # and zoom 4 is far enough out to see the whole state. Plotly has no setting for this,
+    # so the zero-height helper below sets the limits on the map object in the page.
+    components.html("""<script>
+    const doc = window.parent.document;
+    setInterval(() => {
+      doc.querySelectorAll('.js-plotly-plot').forEach(gd => {
+        const sp = gd._fullLayout && gd._fullLayout.map && gd._fullLayout.map._subplot;
+        const m = sp && sp.map;
+        if (!m) return;
+        if (m.getMaxZoom() !== 11) { m.setMaxZoom(11); m.setMinZoom(4); }
+        if (m.getZoom() > 11) m.setZoom(11);
+      });
+    }, 400);
+    </script>""", height=0)
 
     # 5. bar chart: top counties
     fig = px.bar(d["top"], x="Accidents", y="County", orientation="h", title="Top 10 counties by accidents")
