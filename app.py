@@ -472,23 +472,19 @@ setInterval(() => {
       const ax = fl[a];
       if (ax && ax.autorange && ax.range) { gd.__base[a] = ax.range.slice(); gd.__good[a] = ax.range.slice(); }
     });
-    if (gd.__lim) return;
-    gd.__lim = true;
-    gd.on('plotly_relayout', () => {
-      if (gd.__fixing) return;
-      const fix = {};
-      ['xaxis', 'yaxis'].forEach(a => {
-        const ax = gd._fullLayout[a], b = gd.__base[a];
-        if (!ax || ax.autorange || !b || !ax.range) return;
-        const span = Math.abs(ax.range[1] - ax.range[0]), full = Math.abs(b[1] - b[0]);
-        if (full > 0 && span < MIN_SPAN * full) { fix[a + '.range'] = gd.__good[a]; }
-        else { gd.__good[a] = ax.range.slice(); }
-      });
-      if (Object.keys(fix).length) {
-        gd.__fixing = true;
-        Plotly.relayout(gd, fix).then(() => { gd.__fixing = false; });
-      }
+    if (gd.__fixing) return;
+    const fix = {};
+    ['xaxis', 'yaxis'].forEach(a => {
+      const ax = fl[a], b = gd.__base[a];
+      if (!ax || ax.autorange || !b || !ax.range) return;
+      const span = Math.abs(ax.range[1] - ax.range[0]), full = Math.abs(b[1] - b[0]);
+      if (full > 0 && span < MIN_SPAN * full) { fix[a + '.range'] = gd.__good[a]; }
+      else { gd.__good[a] = ax.range.slice(); }
     });
+    if (Object.keys(fix).length) {
+      gd.__fixing = true;
+      Plotly.relayout(gd, fix).then(() => { gd.__fixing = false; }, () => { gd.__fixing = false; });
+    }
   });
-}, 400);
+}, 150);
 </script>""", height=0)
