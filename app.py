@@ -85,12 +85,6 @@ div[data-testid="stMetricLabel"] p { color: __MUTED__; font-size: .85rem; }
 div[data-testid="stMetricValue"] { font-weight: 800; font-size: 2rem; }
 
 /* chart cards */
-button[data-variant="pills"] { border: 1px solid rgba(128,128,128,.55) !important; cursor: pointer; }
-button[data-variant="pills"][data-selected="true"] { background: #3b6ea5 !important; border-color: #3b6ea5 !important; }
-button[data-variant="pills"][data-selected="true"], button[data-variant="pills"][data-selected="true"] * { color: #fff !important; }
-button[data-variant="pills"]:not([data-selected="true"]) { background: transparent !important; opacity: .8; }
-button[data-variant="pills"]:not([data-selected="true"]), button[data-variant="pills"]:not([data-selected="true"]) * { color: inherit !important; }
-button[data-variant="pills"]:hover { opacity: 1; border-color: #F2B705 !important; }
 div[data-testid="stVerticalBlockBorderWrapper"],
 div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] [data-testid="stPlotlyChart"]) {
     border-radius: 6px; border: 2px solid __OUTLINE__ !important; background: __PANEL__; }
@@ -364,34 +358,31 @@ elif page == "Where":
 
     # 7. map of a sample of accident locations (the main picture of place, so it comes first)
     sample = d["sample"]
-    SEV_ICON = {1: "🟢 1", 2: "🔵 2", 3: "🟠 3", 4: "🔴 4"}
-    with c1.container(border=True):
-        # clickable severity buttons instead of the small legend dots
-        picked = st.pills("Show severity", options=[1, 2, 3, 4], default=[1, 2, 3, 4],
-                          selection_mode="multi", format_func=lambda k: SEV_ICON[k], key="map_sev")
-        shown = sample[sample["Severity"].isin(picked or [1, 2, 3, 4])]
-        fig = px.scatter_map(shown, lat="Start_Lat", lon="Start_Lng", color=shown["Severity"].astype(str),
-                             color_discrete_map={str(k): v for k, v in SEV_COLORS.items()},
-                             category_orders={"color": ["1", "2", "3", "4"]},
-                             hover_data={"County": True, "Duration_min": ":.0f"},
-                             zoom=5, center=dict(lat=36.8, lon=-119.6), opacity=0.6,
-                             title="Accident locations (random sample of up to 15,000)",
-                             labels={"color": "Severity"})
-        fig.update_layout(map_style="carto-darkmatter" if DARK else "carto-positron", showlegend=False)
-        # draw the dots under the map's place and water names so that the labels stay readable
-        fig.update_traces(below="waterway_label", marker=dict(size=4, opacity=0.5))
-        fig.update_layout(height=470, margin=dict(l=10, r=10, t=54, b=10), template=PLOT_TEMPLATE,
-                          paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                          font=dict(family=BODY_FONT, size=12),
-                          title=dict(x=0, xanchor="left", font=dict(family=HEAD_FONT, size=16)))
-        fig.update_layout(uirevision="map-view")
-        st.plotly_chart(fig, width="stretch", theme=None, key="accident_map")
-        st.caption("Zoom and pan with the mouse; hover over a point for county and duration.")
+    fig = px.scatter_map(sample, lat="Start_Lat", lon="Start_Lng", color=sample["Severity"].astype(str),
+                         color_discrete_map={str(k): v for k, v in SEV_COLORS.items()},
+                         category_orders={"color": ["1", "2", "3", "4"]},
+                         hover_data={"County": True, "Duration_min": ":.0f"},
+                         zoom=5, center=dict(lat=36.8, lon=-119.6), opacity=0.6,
+                         title="Accident locations (random sample of up to 15,000)",
+                         labels={"color": "Severity"})
+    fig.update_layout(map_style="carto-darkmatter" if DARK else "carto-positron")
+    # draw the dots under the map's place and water names so that the labels stay readable
+    fig.update_traces(below="waterway_label", marker=dict(size=4, opacity=0.5), showlegend=False)
+    # big legend dots: empty helper traces in the same legend group, so a click on the key shows or hides
+    # the real dots in the browser (the map view is not reset)
+    for k, colour in SEV_COLORS.items():
+        fig.add_trace(go.Scattermap(lat=[None], lon=[None], mode="markers", name=f"  {k}",
+                                    marker=dict(size=14, color=colour), legendgroup=str(k), showlegend=True,
+                                    hoverinfo="skip"))
+    fig.update_layout(legend=dict(title=dict(text="Severity<br><sub>click to show/hide</sub>"),
+                                  bgcolor="rgba(128,128,128,.15)", bordercolor="rgba(128,128,128,.6)", borderwidth=1,
+                                  font=dict(size=15), itemclick="toggle", itemdoubleclick="toggleothers"))
+    card(c1, fig, "Zoom and pan with the mouse; hover over a point for county and duration.", 520)
 
     # 5. bar chart: top counties
     fig = px.bar(d["top"], x="Accidents", y="County", orientation="h", title="Top 10 counties by accidents")
     fig.update_traces(marker_color=BLUE)
-    card(c2, fig, "A few large counties account for most accidents; Los Angeles alone has more than a quarter.", 600)
+    card(c2, fig, "A few large counties account for most accidents; Los Angeles alone has more than a quarter.", 520)
 
     # 6. bar chart: share of severity 3-4 by county (flagged county excluded, small counties excluded)
     if d["severe"].empty:
