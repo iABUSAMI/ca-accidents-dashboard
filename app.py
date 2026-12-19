@@ -219,7 +219,7 @@ elif page == "Where":
                          color_discrete_map={str(k): v for k, v in SEV_COLORS.items()},
                          category_orders={"color": ["1", "2", "3", "4"]},
                          hover_data={"County": True, "Duration_min": ":.0f"},
-                         zoom=5, opacity=0.6, title="Accident locations (random sample of up to 15,000)",
+                         zoom=5, center=dict(lat=36.8, lon=-119.6), opacity=0.6, title="Accident locations (random sample of up to 15,000)",
                          labels={"color": "Severity"})
     fig.update_layout(map_style="carto-darkmatter" if THEME == "dark" else "carto-positron")
     card(st, fig, "Zoom and pan with the mouse; hover over a point for county and duration.", 520)
