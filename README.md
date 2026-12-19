@@ -2,7 +2,7 @@
 
 Interactive Streamlit dashboard (3 pages: When / Where / Why, with sidebar filters) built for the course CCS3133 Information Visualisation.
 
-**Live dashboard:** _add the Streamlit Cloud link here after deploying_
+**Live dashboard:** https://ca-accidents-dashboard.streamlit.app/
 
 ## Data
 US Accidents (Moosavi et al., 2019), countrywide traffic accident dataset, March 2023 version.
