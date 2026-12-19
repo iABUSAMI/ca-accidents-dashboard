@@ -126,7 +126,8 @@ CSS += """
 .stApp .app-topbar .pg { color: __YELLOW__; }
 [data-baseweb="select"] > div, [data-baseweb="input"], [data-baseweb="base-input"], [data-testid="stDateInput"] input {
     background: __FIELD__ !important; color: __TEXT__ !important; }
-[data-baseweb="select"] svg, [data-testid="stDateInput"] svg, [data-testid="stHeader"] svg { color: __TEXT__; fill: __TEXT__; }
+[data-baseweb="select"] svg, [data-testid="stHeader"] svg { color: __TEXT__; fill: __TEXT__; }
+[data-testid="stDateInput"] svg { color: __TEXT__; }
 [data-baseweb="tag"] { background: #3b6ea5 !important; color: #fff !important; }
 div[data-baseweb="popover"] > div, div[data-baseweb="popover"] ul, div[data-baseweb="menu"], div[data-baseweb="calendar"] {
     background: __FIELD__ !important; color: __TEXT__ !important; }
@@ -135,8 +136,8 @@ div[data-baseweb="popover"] li, div[data-baseweb="popover"] [role="option"], div
 [data-testid="stSelectbox"] div:has(> div > input), [data-testid="stMultiSelect"] input, [data-testid="stDateInputField"] input {
     background: __FIELD__ !important; color: __TEXT__ !important; }
 [data-testid="stSidebarCollapseButton"] *, [data-testid="stExpandSidebarButton"] *, [data-testid="stToolbar"] * { color: __TEXT__; }
-[data-testid="stSidebar"] input, [data-testid="stSidebar"] [data-testid="stDateInputField"] *,
-[data-testid="stSidebar"] [data-testid="stMultiSelect"] svg { color: __TEXT__ !important; -webkit-text-fill-color: __TEXT__; fill: __TEXT__; }
+[data-testid="stSidebar"] input, [data-testid="stSidebar"] [data-testid="stDateInputField"] * { color: __TEXT__ !important; -webkit-text-fill-color: __TEXT__; }
+[data-testid="stSidebar"] [data-testid="stMultiSelect"] svg { color: __TEXT__ !important; fill: __TEXT__; }
 [data-testid="stSidebar"] input::placeholder { color: __MUTED2__ !important; -webkit-text-fill-color: __MUTED2__; opacity: 1; }
 [data-testid="stSidebar"] [data-baseweb="tag"] * { color: #fff !important; -webkit-text-fill-color: #fff; }
 [data-testid="stMultiSelectDropdown"], [data-testid="stSelectboxDropdown"], [role="listbox"] { background: __FIELD__ !important; }
