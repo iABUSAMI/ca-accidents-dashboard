@@ -7,6 +7,7 @@ Source:    US Accidents dataset (Moosavi et al., 2019), California records, Jan 
 import numpy as np
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
 st.set_page_config(page_title="California Road Accidents", page_icon="🚦", layout="wide")
@@ -84,7 +85,9 @@ div[data-testid="stMetricLabel"] p { color: __MUTED__; font-size: .85rem; }
 div[data-testid="stMetricValue"] { font-weight: 800; font-size: 2rem; }
 
 /* chart cards */
-div[data-testid="stVerticalBlockBorderWrapper"] { border-radius: 6px; border-color: __LINE__; background: __PANEL__; }
+div[data-testid="stVerticalBlockBorderWrapper"],
+div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] [data-testid="stPlotlyChart"]) {
+    border-radius: 6px; border: 2px solid __OUTLINE__ !important; background: __PANEL__; }
 div[data-testid="stCaptionContainer"] { color: __MUTED__; }
 
 /* fixed top bar and footer: panel colour, with a yellow road line on the inner edge */
@@ -111,8 +114,8 @@ header[data-testid=stHeader] { background: transparent; }
 </style>
 """
 # Streamlit cannot switch its own theme from Python, so the in-app switch repaints the page with these colours.
-P = ({"BG": "#0E1117", "TEXT": "#FAFAFA", "SIDE": "#161B22", "FIELD": "#262730", "MUTED2": "#9AA5B1"} if DARK else
-     {"BG": "#FFFFFF", "TEXT": "#1F2933", "SIDE": "#F6F7F9", "FIELD": "#EEF1F5", "MUTED2": "#5B6672"})
+P = ({"OUTLINE": "#55616E", "BG": "#0E1117", "TEXT": "#FAFAFA", "SIDE": "#161B22", "FIELD": "#262730", "MUTED2": "#9AA5B1"} if DARK else
+     {"OUTLINE": "#B3BCC6", "BG": "#FFFFFF", "TEXT": "#1F2933", "SIDE": "#F6F7F9", "FIELD": "#EEF1F5", "MUTED2": "#5B6672"})
 CSS += """
 <style>
 .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] { background: __BG__; color: __TEXT__; }
@@ -199,16 +202,88 @@ county_sel = st.sidebar.multiselect("County (empty = all)", counties, default=[]
 weather_opts = sorted(df["Weather_Group"].dropna().unique())
 weather_sel = st.sidebar.multiselect("Weather (empty = all)", weather_opts, default=[])
 
-# apply the filters
-mask = df["Severity"].isin(sev_sel)
+# apply the filters: they are turned into a hashable key so that the results can be cached
 if isinstance(date_range, tuple) and len(date_range) == 2:
     start, end = pd.Timestamp(date_range[0]), pd.Timestamp(date_range[1]) + pd.Timedelta(days=1)
-    mask &= (df["Start_Time"] >= start) & (df["Start_Time"] < end)
-if county_sel:
-    mask &= df["County"].isin(county_sel)
-if weather_sel:
-    mask &= df["Weather_Group"].isin(weather_sel)
-f = df[mask]
+else:
+    start, end = pd.Timestamp(dmin), pd.Timestamp(dmax) + pd.Timedelta(days=1)
+KEY = (start, end, tuple(sev_sel), tuple(county_sel), tuple(weather_sel))
+
+
+def filtered(key):
+    start, end, sevs, cnts, wts = key
+    mask = df["Severity"].isin(sevs) & (df["Start_Time"] >= start) & (df["Start_Time"] < end)
+    if cnts:
+        mask &= df["County"].isin(cnts)
+    if wts:
+        mask &= df["Weather_Group"].isin(wts)
+    return df[mask]
+
+
+# Everything below is computed once per set of filters. Switching between light and dark mode
+# (or changing page and back) then reuses the results and only redraws the charts.
+@st.cache_data(show_spinner=False)
+def kpi_data(key):
+    f = filtered(key)
+    if f.empty:
+        return None
+    return dict(n=len(f), median=f["Duration_min"].median(), severe=(f["Severity"] >= 3).mean() * 100,
+                rush=f["Rush_Hour"].mean() * 100)
+
+
+@st.cache_data(show_spinner=False)
+def when_data(key):
+    f = filtered(key)
+    g = f.assign(day=f["Start_Time"].dt.date).groupby("Month", observed=True).agg(
+        n=("Severity", "size"), days=("day", "nunique"))
+    g["per_day"] = g["n"] / g["days"]
+    heat = f.pivot_table(index="Weekday", columns="Hour", values="Severity", aggfunc="size",
+                         observed=True).reindex(WEEKDAYS).fillna(0)
+    wk = f["Weekday"].value_counts().reindex(WEEKDAYS).reset_index()
+    wk.columns = ["Weekday", "Accidents"]
+    counts, edges = np.histogram(f.loc[f["Duration_min"] <= 600, "Duration_min"], bins=60, range=(0, 600))
+    return dict(month=g.reset_index(), heat=heat, weekday=wk, hist=(counts, edges), median=f["Duration_min"].median())
+
+
+@st.cache_data(show_spinner=False)
+def where_data(key):
+    f = filtered(key)
+    sample = f.sample(min(15000, len(f)), random_state=1)
+    top = f["County"].value_counts().head(10)[::-1].reset_index()
+    top.columns = ["County", "Accidents"]
+    s = (f[f["County"] != FLAGGED_COUNTY].groupby("County", observed=True)
+         .agg(n=("Severity", "size"), severe=("Severity", lambda x: (x >= 3).mean() * 100)))
+    s = s[s["n"] >= 2000].sort_values("severe", ascending=False).head(10)[::-1].reset_index()
+    return dict(sample=sample[["Start_Lat", "Start_Lng", "Severity", "County", "Duration_min"]], top=top, severe=s)
+
+
+@st.cache_data(show_spinner=False)
+def why_data(key):
+    f = filtered(key)
+    sw = pd.crosstab(f["Weather_Group"], f["Severity"], normalize="index").mul(100).reset_index().melt(
+        id_vars="Weather_Group", var_name="Severity", value_name="Percent")
+    sw["Severity"] = sw["Severity"].astype(str)
+    wm = f["Weather_Group"].value_counts().reset_index()
+    wm.columns = ["Weather", "Accidents"]
+    rows = []
+    for feat in ["Junction", "Railway", "Traffic_Signal", "Station", "Crossing", "Stop"]:
+        for present in (True, False):
+            sub = f[f[feat] == present]
+            if len(sub):
+                rows.append({"Feature": feat.replace("_", " "), "Present": "Yes" if present else "No",
+                             "pct": (sub["Severity"] >= 3).mean() * 100})
+    # box plot statistics are computed here, so that the browser does not receive every record
+    bx = f[f["Duration_min"] <= 24 * 60]
+    boxes = {}
+    for sev, grp in bx.groupby("Severity"):
+        d = grp["Duration_min"].to_numpy()
+        q1, med, q3 = np.percentile(d, [25, 50, 75])
+        iqr = q3 - q1
+        boxes[int(sev)] = dict(q1=q1, med=med, q3=q3, lo=d[d >= q1 - 1.5 * iqr].min(), hi=d[d <= q3 + 1.5 * iqr].max())
+    sc = f.dropna(subset=["Temperature(F)", "Humidity(%)", "Visibility(mi)"])
+    sc = sc.sample(min(8000, len(sc)), random_state=2)[["Temperature(F)", "Humidity(%)", "Visibility(mi)"]]
+    return dict(sw=sw, wm=wm, rf=pd.DataFrame(rows), boxes=boxes, sc=sc)
+
 
 st.sidebar.markdown("---")
 page = st.sidebar.radio("Page", ["When", "Where", "Why"], captions=[
@@ -227,65 +302,60 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-if f.empty:
+kpi = kpi_data(KEY)
+if kpi is None:
     st.warning("No accidents match these filters. Widen the filters in the sidebar.")
     st.stop()
 
 k1, k2, k3, k4 = st.columns(4)
-k1.metric("Accidents", f"{len(f):,}")
-k2.metric("Median duration", f"{f['Duration_min'].median():.0f} min")
-k3.metric("Severity 3-4", f"{(f['Severity'] >= 3).mean() * 100:.1f}%")
-k4.metric("In weekday rush hours", f"{f['Rush_Hour'].mean() * 100:.1f}%")
-st.caption(f"Showing {len(f) / len(df) * 100:.0f}% of the {len(df):,} accidents in the dataset.")
+k1.metric("Accidents", f"{kpi['n']:,}")
+k2.metric("Median duration", f"{kpi['median']:.0f} min")
+k3.metric("Severity 3-4", f"{kpi['severe']:.1f}%")
+k4.metric("In weekday rush hours", f"{kpi['rush']:.1f}%")
+st.caption(f"Showing {kpi['n'] / len(df) * 100:.0f}% of the {len(df):,} accidents in the dataset.")
 
 
 # --------------------------------------------------------------- WHEN -----
 if page == "When":
+    d = when_data(KEY)
     st.subheader("When do accidents happen?")
     c1, c2 = st.columns([3, 2])
 
     # 2. heatmap: hour x weekday (the main picture of the working week, so it comes first)
-    h = f.pivot_table(index="Weekday", columns="Hour", values="Severity", aggfunc="size",
-                      observed=True).reindex(WEEKDAYS).fillna(0)
-    fig = px.imshow(h, aspect="auto", color_continuous_scale="YlOrRd",
+    fig = px.imshow(d["heat"], aspect="auto", color_continuous_scale="YlOrRd",
                     labels=dict(x="Hour of day", y="", color="Accidents"),
                     title="Accidents by weekday and hour")
     card(c1, fig, "Weekday commuter peaks at 7-8 am and 3-6 pm; weekends are flatter.", 380)
 
     # 4. bar chart: weekday totals
-    w = f["Weekday"].value_counts().reindex(WEEKDAYS).reset_index()
-    w.columns = ["Weekday", "Accidents"]
-    fig = px.bar(w, x="Weekday", y="Accidents", title="Accidents by day of week")
+    fig = px.bar(d["weekday"], x="Weekday", y="Accidents", title="Accidents by day of week")
     fig.update_traces(marker_color=BLUE)
     card(c2, fig, "Friday is the busiest day; Sunday is the quietest.", 380)
 
     c3, c4 = st.columns([3, 2])
     # 1. line chart: accidents per day by month (per-day average so partial months do not look like drops)
-    g = f.assign(day=f["Start_Time"].dt.date).groupby("Month", observed=True).agg(
-        n=("Severity", "size"), days=("day", "nunique"))
-    g["per_day"] = g["n"] / g["days"]
-    fig = px.line(g.reset_index(), x="Month", y="per_day", markers=True,
+    fig = px.line(d["month"], x="Month", y="per_day", markers=True,
                   title="Average accidents per day, by month",
                   labels={"per_day": "Accidents per day", "Month": ""})
     fig.update_traces(line_color=BLUE)
     card(c3, fig, "Per-day averages are used because Oct 2022 and Mar 2023 are only partly covered by the data. "
                   "Two of the three data sources stop after Sep 2022.")
 
-    # 3. histogram of duration
-    dur = f[f["Duration_min"] <= 600]
-    fig = px.histogram(dur, x="Duration_min", nbins=60, title="How long accidents last (up to 10 hours)",
-                       labels={"Duration_min": "Duration (minutes)"})
-    fig.update_traces(marker_color=BLUE)
-    fig.update_layout(yaxis_title="Accidents")
-    card(c4, fig, f"Median {f['Duration_min'].median():.0f} min; the long right tail pulls the average up.")
+    # 3. histogram of duration (bins counted on the server)
+    counts, edges = d["hist"]
+    fig = px.bar(x=(edges[:-1] + edges[1:]) / 2, y=counts, title="How long accidents last (up to 10 hours)",
+                 labels={"x": "Duration (minutes)", "y": "Accidents"})
+    fig.update_traces(marker_color=BLUE, width=edges[1] - edges[0])
+    card(c4, fig, f"Median {d['median']:.0f} min; the long right tail pulls the average up.")
 
 # -------------------------------------------------------------- WHERE -----
 elif page == "Where":
+    d = where_data(KEY)
     st.subheader("Where do accidents happen?")
     c1, c2 = st.columns([3, 2])
 
     # 7. map of a sample of accident locations (the main picture of place, so it comes first)
-    sample = f.sample(min(15000, len(f)), random_state=1)
+    sample = d["sample"]
     fig = px.scatter_map(sample, lat="Start_Lat", lon="Start_Lng", color=sample["Severity"].astype(str),
                          color_discrete_map={str(k): v for k, v in SEV_COLORS.items()},
                          category_orders={"color": ["1", "2", "3", "4"]},
@@ -293,25 +363,20 @@ elif page == "Where":
                          zoom=5, center=dict(lat=36.8, lon=-119.6), opacity=0.6,
                          title="Accident locations (random sample of up to 15,000)",
                          labels={"color": "Severity"})
-    fig.update_layout(map_style="carto-darkmatter" if DARK else "carto-positron")
+    fig.update_layout(map_style="carto-positron")      # the map stays light in both colour modes
     card(c1, fig, "Zoom and pan with the mouse; hover over a point for county and duration.", 520)
 
     # 5. bar chart: top counties
-    top = f["County"].value_counts().head(10)[::-1].reset_index()
-    top.columns = ["County", "Accidents"]
-    fig = px.bar(top, x="Accidents", y="County", orientation="h", title="Top 10 counties by accidents")
+    fig = px.bar(d["top"], x="Accidents", y="County", orientation="h", title="Top 10 counties by accidents")
     fig.update_traces(marker_color=BLUE)
     card(c2, fig, "A few large counties account for most accidents; Los Angeles alone has more than a quarter.", 520)
 
     # 6. bar chart: share of severity 3-4 by county (flagged county excluded, small counties excluded)
-    s = (f[f["County"] != FLAGGED_COUNTY].groupby("County", observed=True)
-         .agg(n=("Severity", "size"), severe=("Severity", lambda x: (x >= 3).mean() * 100)))
-    s = s[s["n"] >= 2000].sort_values("severe", ascending=False).head(10)[::-1].reset_index()
-    if s.empty:
+    if d["severe"].empty:
         with st.container(border=True):
             st.info("Not enough accidents per county under these filters for this chart.")
     else:
-        fig = px.bar(s, x="severe", y="County", orientation="h",
+        fig = px.bar(d["severe"], x="severe", y="County", orientation="h",
                      title="Share of severity 3-4 accidents (counties with 2,000+ accidents)",
                      labels={"severe": "% of accidents severity 3-4"})
         fig.update_traces(marker_color=ORANGE)
@@ -320,23 +385,19 @@ elif page == "Where":
 
 # ---------------------------------------------------------------- WHY -----
 else:
+    d = why_data(KEY)
     st.subheader("What goes with more severe accidents?")
     c1, c2 = st.columns([3, 2])
 
     # 9. 100% stacked bar: severity mix by weather
-    sw = pd.crosstab(f["Weather_Group"], f["Severity"], normalize="index").mul(100).reset_index().melt(
-        id_vars="Weather_Group", var_name="Severity", value_name="Percent")
-    sw["Severity"] = sw["Severity"].astype(str)
-    fig = px.bar(sw, x="Percent", y="Weather_Group", color="Severity", orientation="h",
+    fig = px.bar(d["sw"], x="Percent", y="Weather_Group", color="Severity", orientation="h",
                  color_discrete_map={str(k): v for k, v in SEV_COLORS.items()},
                  title="Severity mix by weather (%)", labels={"Weather_Group": ""})
     card(c1, fig, "Weather barely changes the severity mix. Rain and snow are not more severe here; "
                   "the data records accidents, not how many cars were driving.", 400)
 
     # 8. donut: weather mix
-    wm = f["Weather_Group"].value_counts().reset_index()
-    wm.columns = ["Weather", "Accidents"]
-    fig = px.pie(wm, names="Weather", values="Accidents", hole=0.5, title="Weather at the time of the accident",
+    fig = px.pie(d["wm"], names="Weather", values="Accidents", hole=0.5, title="Weather at the time of the accident",
                  color_discrete_sequence=["#3b6ea5", "#8fb3d9", "#2a9d8f", "#e8a33d", "#7b8794", "#c0392b",
                                           "#b7d3e8", "#5b6672"])
     fig.update_traces(textposition="inside", textinfo="percent")
@@ -345,33 +406,24 @@ else:
 
     c3, c4 = st.columns([3, 2])
     # 10. road features: severe share present vs absent
-    rows = []
-    for feat in ["Junction", "Railway", "Traffic_Signal", "Station", "Crossing", "Stop"]:
-        for present in (True, False):
-            sub = f[f[feat] == present]
-            if len(sub):
-                rows.append({"Feature": feat.replace("_", " "), "Present": "Yes" if present else "No",
-                             "pct": (sub["Severity"] >= 3).mean() * 100})
-    rf = pd.DataFrame(rows)
-    fig = px.bar(rf, x="Feature", y="pct", color="Present", barmode="group",
+    fig = px.bar(d["rf"], x="Feature", y="pct", color="Present", barmode="group",
                  color_discrete_map={"Yes": ORANGE, "No": "#b7d3e8"},
                  title="Share of severity 3-4 accidents, by road feature",
                  labels={"pct": "% severity 3-4", "Feature": ""})
     card(c3, fig, "Accidents at junctions and railway crossings are more often severity 3-4.")
 
-    # 11. box plot: duration by severity
-    bx = f[f["Duration_min"] <= 24 * 60]
-    fig = px.box(bx, x=bx["Severity"].astype(str), y="Duration_min", color=bx["Severity"].astype(str),
-                 color_discrete_map={str(k): v for k, v in SEV_COLORS.items()}, points=False,
-                 title="Duration by severity", labels={"x": "Severity", "Duration_min": "Minutes"})
-    fig.update_layout(showlegend=False, yaxis_range=[0, 300])
+    # 11. box plot: duration by severity (quartiles computed on the server)
+    fig = go.Figure()
+    for sev, b in sorted(d["boxes"].items()):
+        fig.add_trace(go.Box(x=[str(sev)], q1=[b["q1"]], median=[b["med"]], q3=[b["q3"]], lowerfence=[b["lo"]],
+                             upperfence=[b["hi"]], name=str(sev), marker_color=SEV_COLORS[sev], showlegend=False))
+    fig.update_layout(title="Duration by severity", xaxis_title="Severity", yaxis_title="Minutes",
+                      yaxis_range=[0, 300])
     card(c4, fig, "Duration does not rise steadily with severity: severities 1 and 3 are short (about 45 min), "
                   "2 and 4 are longer (about 100 min). The axis stops at 300 min so the boxes stay readable.")
 
     # 12. scatter: temperature vs humidity (sample), coloured by visibility
-    sc = f.dropna(subset=["Temperature(F)", "Humidity(%)", "Visibility(mi)"])
-    sc = sc.sample(min(8000, len(sc)), random_state=2)
-    fig = px.scatter(sc, x="Temperature(F)", y="Humidity(%)", color="Visibility(mi)", opacity=0.5,
+    fig = px.scatter(d["sc"], x="Temperature(F)", y="Humidity(%)", color="Visibility(mi)", opacity=0.5,
                      color_continuous_scale="Viridis", title="Temperature vs humidity (sample of up to 8,000)")
     card(st, fig, "Hotter air tends to be drier (correlation about -0.63); low visibility goes with high humidity.", 420)
 
