@@ -85,16 +85,12 @@ div[data-testid="stMetricLabel"] p { color: __MUTED__; font-size: .85rem; }
 div[data-testid="stMetricValue"] { font-weight: 800; font-size: 2rem; }
 
 /* chart cards */
-button[data-variant="pills"] { min-height: 2.6rem; padding: .35rem 1.15rem; font-size: 1.05rem; font-weight: 600;
-  border: 2px solid var(--pill-line, rgba(128,128,128,.55)) !important; border-radius: 999px; cursor: pointer;
-  box-shadow: 0 2px 0 rgba(128,128,128,.35); transition: transform .08s, box-shadow .08s; }
-button[data-variant="pills"][data-selected="true"] { background: #3b6ea5 !important; color: #fff !important; border-color: #F2B705 !important; }
-button[data-variant="pills"][data-selected="true"] * { color: #fff !important; }
-button[data-variant="pills"]:not([data-selected="true"]) { opacity: .75; background: transparent !important; color: inherit !important; }
-button[data-variant="pills"]:not([data-selected="true"]) * { color: inherit !important; }
-button[data-variant="pills"]:hover { transform: translateY(-1px); box-shadow: 0 3px 0 rgba(128,128,128,.5); opacity: 1; }
-button[data-variant="pills"]:active { transform: translateY(1px); box-shadow: 0 0 0 rgba(0,0,0,0); }
-button[data-variant="pills"]:focus-visible { outline: 3px solid #F2B705; outline-offset: 2px; }
+button[data-variant="pills"] { border: 1px solid rgba(128,128,128,.55) !important; cursor: pointer; }
+button[data-variant="pills"][data-selected="true"] { background: #3b6ea5 !important; border-color: #3b6ea5 !important; }
+button[data-variant="pills"][data-selected="true"], button[data-variant="pills"][data-selected="true"] * { color: #fff !important; }
+button[data-variant="pills"]:not([data-selected="true"]) { background: transparent !important; opacity: .8; }
+button[data-variant="pills"]:not([data-selected="true"]), button[data-variant="pills"]:not([data-selected="true"]) * { color: inherit !important; }
+button[data-variant="pills"]:hover { opacity: 1; border-color: #F2B705 !important; }
 div[data-testid="stVerticalBlockBorderWrapper"],
 div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] [data-testid="stPlotlyChart"]) {
     border-radius: 6px; border: 2px solid __OUTLINE__ !important; background: __PANEL__; }
@@ -371,7 +367,7 @@ elif page == "Where":
     SEV_ICON = {1: "🟢 1", 2: "🔵 2", 3: "🟠 3", 4: "🔴 4"}
     with c1.container(border=True):
         # clickable severity buttons instead of the small legend dots
-        picked = st.pills("Show severity (click to turn on or off)", options=[1, 2, 3, 4], default=[1, 2, 3, 4],
+        picked = st.pills("Show severity", options=[1, 2, 3, 4], default=[1, 2, 3, 4],
                           selection_mode="multi", format_func=lambda k: SEV_ICON[k], key="map_sev")
         shown = sample[sample["Severity"].isin(picked or [1, 2, 3, 4])]
         fig = px.scatter_map(shown, lat="Start_Lat", lon="Start_Lng", color=shown["Severity"].astype(str),
@@ -388,7 +384,8 @@ elif page == "Where":
                           paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                           font=dict(family=BODY_FONT, size=12),
                           title=dict(x=0, xanchor="left", font=dict(family=HEAD_FONT, size=16)))
-        st.plotly_chart(fig, width="stretch", theme=None)
+        fig.update_layout(uirevision="map-view")
+        st.plotly_chart(fig, width="stretch", theme=None, key="accident_map")
         st.caption("Zoom and pan with the mouse; hover over a point for county and duration.")
 
     # 5. bar chart: top counties
