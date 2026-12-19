@@ -381,21 +381,6 @@ elif page == "Where":
                                   bgcolor="rgba(128,128,128,.15)", bordercolor="rgba(128,128,128,.6)", borderwidth=1,
                                   font=dict(size=15), itemclick="toggle", itemdoubleclick="toggleothers"))
     card(c1, fig, "Zoom and pan with the mouse; hover over a point for county and duration.", 520)
-    # Limit the map zoom: street level (zoom 11) is close enough for 15,000 sampled points,
-    # and zoom 4 is far enough out to see the whole state. Plotly has no setting for this,
-    # so the zero-height helper below sets the limits on the map object in the page.
-    components.html("""<script>
-    const doc = window.parent.document;
-    setInterval(() => {
-      doc.querySelectorAll('.js-plotly-plot').forEach(gd => {
-        const sp = gd._fullLayout && gd._fullLayout.map && gd._fullLayout.map._subplot;
-        const m = sp && sp.map;
-        if (!m) return;
-        if (m.getMaxZoom() !== 11) { m.setMaxZoom(11); m.setMinZoom(4); }
-        if (m.getZoom() > 11) m.setZoom(11);
-      });
-    }, 400);
-    </script>""", height=0)
 
     # 5. bar chart: top counties
     fig = px.bar(d["top"], x="Accidents", y="County", orientation="h", title="Top 10 counties by accidents")
@@ -464,3 +449,46 @@ st.markdown("<div class='app-footer'><b>Abdalfatah S. A. Salhab</b> &middot; CCS
 
 # ------------------------------------------------------------- TOP BAR -
 st.markdown("<div class='app-topbar'><b>California Road Accidents</b> <span class='yr'>&middot; 2022&ndash;2023</span> <span class='pg'>" + page + " page</span></div>", unsafe_allow_html=True)
+
+# Zoom limits for every chart. Plotly has no setting for this, so a zero-height helper
+# sets them in the page: the map stops at zoom 11 (city level) and zoom 4 (whole state);
+# other charts cannot be zoomed in past 20% of their full range (5x). Double-click resets.
+components.html("""<script>
+const doc = window.parent.document, MIN_SPAN = 0.2;
+setInterval(() => {
+  doc.querySelectorAll('.js-plotly-plot').forEach(gd => {
+    const fl = gd._fullLayout;
+    if (!fl) return;
+    const sp = fl.map && fl.map._subplot, m = sp && sp.map;
+    if (m) {
+      if (m.getMaxZoom() !== 11) { m.setMaxZoom(11); m.setMinZoom(4); }
+      if (m.getZoom() > 11) m.setZoom(11);
+      return;
+    }
+    const Plotly = window.parent.Plotly;
+    if (!Plotly) return;
+    gd.__base = gd.__base || {}; gd.__good = gd.__good || {};
+    ['xaxis', 'yaxis'].forEach(a => {
+      const ax = fl[a];
+      if (ax && ax.autorange && ax.range) { gd.__base[a] = ax.range.slice(); gd.__good[a] = ax.range.slice(); }
+    });
+    if (gd.__lim) return;
+    gd.__lim = true;
+    gd.on('plotly_relayout', () => {
+      if (gd.__fixing) return;
+      const fix = {};
+      ['xaxis', 'yaxis'].forEach(a => {
+        const ax = gd._fullLayout[a], b = gd.__base[a];
+        if (!ax || ax.autorange || !b || !ax.range) return;
+        const span = Math.abs(ax.range[1] - ax.range[0]), full = Math.abs(b[1] - b[0]);
+        if (full > 0 && span < MIN_SPAN * full) { fix[a + '.range'] = gd.__good[a]; }
+        else { gd.__good[a] = ax.range.slice(); }
+      });
+      if (Object.keys(fix).length) {
+        gd.__fixing = true;
+        Plotly.relayout(gd, fix).then(() => { gd.__fixing = false; });
+      }
+    });
+  });
+}, 400);
+</script>""", height=0)
