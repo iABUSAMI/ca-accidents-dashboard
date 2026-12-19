@@ -130,7 +130,7 @@ st.sidebar.caption(
 st.markdown(
     """<div class="hero"><h1>California Road Accidents, 2022 - 2023</h1>
     <p>When, where and why do accidents disrupt traffic? Explore 450,000 accident records with the filters on the left.
-    Source: US Accidents dataset (Moosavi et al.), California sample.</p></div>""",
+    Source: US Accidents dataset (Moosavi et al.), California sample.</p><div class='badges'><span>Abdalfatah S. A. Salhab</span><span>CCS3133</span><span>Jan 2022 &ndash; Mar 2023</span><span>450,472 accidents</span></div></div>""",
     unsafe_allow_html=True,
 )
 
@@ -282,3 +282,8 @@ else:
 
 # ---------------------------------------------------------------- FOOTER -
 st.markdown("<style>.block-container{padding-bottom:6rem;}.app-footer{position:fixed;left:0;right:0;bottom:0;z-index:90;padding:0.45rem 1rem;text-align:center;font-size:0.78rem;line-height:1.4;background:rgba(128,128,128,0.14);backdrop-filter:blur(8px);border-top:1px solid rgba(128,128,128,0.3);}body:has([data-testid=stSidebar][aria-expanded=true]) .app-footer{left:300px;}.app-footer a{color:inherit;text-decoration:underline;}</style><div class='app-footer'><b>Abdalfatah S. A. Salhab</b> &middot; CCS3133 Information Visualisation &middot; Purpose: help traffic-safety planners explore when, where and why accidents disrupt traffic in California (2022&ndash;2023)<br>Data: US Accidents (Moosavi et al., 2019), CC BY-NC-SA 4.0 &middot; Severity measures traffic delay, not injuries &middot; <a href='https://github.com/iABUSAMI/ca-accidents-dashboard' target='_blank'>Source code</a></div>", unsafe_allow_html=True)
+
+
+# ------------------------------------------------------------- TOP BAR -
+st.markdown("<style>header[data-testid=stHeader]{background:transparent;}.app-topbar{position:fixed;top:0;left:0;right:0;height:3.75rem;z-index:99;display:flex;align-items:center;gap:.7rem;padding:0 260px 0 3.5rem;font-size:.9rem;white-space:nowrap;overflow:hidden;background:rgba(128,128,128,0.14);backdrop-filter:blur(8px);border-bottom:1px solid rgba(128,128,128,0.3);}body:has([data-testid=stSidebar][aria-expanded=true]) .app-topbar{left:300px;padding-left:1rem;}.app-topbar .pg{padding:.15rem .7rem;border-radius:999px;background:#3b6ea5;color:#fff;font-size:.8rem;}.hero .badges{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;}.hero .badges span{padding:3px 11px;border-radius:999px;background:rgba(255,255,255,0.18);font-size:.8rem;}</style>", unsafe_allow_html=True)
+st.markdown("<div class='app-topbar'><b>California Road Accidents</b> &middot; 2022&ndash;2023 <span class='pg'>" + page + " page</span></div>", unsafe_allow_html=True)
