@@ -17,4 +17,4 @@ This dashboard uses California records from 1 Jan 2022 onward (450,472 rows afte
 - `app.py` - the dashboard
 - `dashboard_data.parquet` - slim cleaned data used by the app
 - `prep_data.py` - builds the parquet from the cleaned CSV
-- `pipeline/` - scripts that rebuild the data from the original download: `make_sample.py` (California filter and sample), `clean.py` (pre-processing, logs every step), `eda1.py`, `eda2.py` (exploratory charts)
+- `make_sample.py`, `clean.py`, `eda1.py`, `eda2.py` - scripts that rebuild the data from the original download: filter California and sample, pre-process (logs every step), and make the exploratory charts
