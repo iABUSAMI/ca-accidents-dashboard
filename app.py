@@ -287,3 +287,7 @@ st.markdown("<style>.block-container{padding-bottom:6rem;}.app-footer{position:f
 # ------------------------------------------------------------- TOP BAR -
 st.markdown("<style>header[data-testid=stHeader]{background:transparent;}.app-topbar{position:fixed;top:0;left:0;right:0;height:3.75rem;z-index:99;display:flex;align-items:center;gap:.7rem;padding:0 260px 0 3.5rem;font-size:.9rem;white-space:nowrap;overflow:hidden;background:rgba(128,128,128,0.14);backdrop-filter:blur(8px);border-bottom:1px solid rgba(128,128,128,0.3);}body:has([data-testid=stSidebar][aria-expanded=true]) .app-topbar{left:300px;padding-left:1rem;}.app-topbar .pg{padding:.15rem .7rem;border-radius:999px;background:#3b6ea5;color:#fff;font-size:.8rem;}.hero .badges{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;}.hero .badges span{padding:3px 11px;border-radius:999px;background:rgba(255,255,255,0.18);font-size:.8rem;}</style>", unsafe_allow_html=True)
 st.markdown("<div class='app-topbar'><b>California Road Accidents</b> &middot; 2022&ndash;2023 <span class='pg'>" + page + " page</span></div>", unsafe_allow_html=True)
+
+
+# ---------------------------------------- sidebar offset for bars -
+st.markdown("<style>[data-testid=stSidebar][aria-expanded=true] ~ * .app-topbar{left:300px;padding-left:1rem;}[data-testid=stSidebar][aria-expanded=true] ~ * .app-footer{left:300px;}.stApp:has([data-testid=stSidebar][aria-expanded=true]) .app-topbar{left:300px;padding-left:1rem;}.stApp:has([data-testid=stSidebar][aria-expanded=true]) .app-footer{left:300px;}</style>", unsafe_allow_html=True)
