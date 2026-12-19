@@ -85,6 +85,16 @@ div[data-testid="stMetricLabel"] p { color: __MUTED__; font-size: .85rem; }
 div[data-testid="stMetricValue"] { font-weight: 800; font-size: 2rem; }
 
 /* chart cards */
+button[data-variant="pills"] { min-height: 2.6rem; padding: .35rem 1.15rem; font-size: 1.05rem; font-weight: 600;
+  border: 2px solid var(--pill-line, rgba(128,128,128,.55)) !important; border-radius: 999px; cursor: pointer;
+  box-shadow: 0 2px 0 rgba(128,128,128,.35); transition: transform .08s, box-shadow .08s; }
+button[data-variant="pills"][data-selected="true"] { background: #3b6ea5 !important; color: #fff !important; border-color: #F2B705 !important; }
+button[data-variant="pills"][data-selected="true"] * { color: #fff !important; }
+button[data-variant="pills"]:not([data-selected="true"]) { opacity: .75; background: transparent !important; color: inherit !important; }
+button[data-variant="pills"]:not([data-selected="true"]) * { color: inherit !important; }
+button[data-variant="pills"]:hover { transform: translateY(-1px); box-shadow: 0 3px 0 rgba(128,128,128,.5); opacity: 1; }
+button[data-variant="pills"]:active { transform: translateY(1px); box-shadow: 0 0 0 rgba(0,0,0,0); }
+button[data-variant="pills"]:focus-visible { outline: 3px solid #F2B705; outline-offset: 2px; }
 div[data-testid="stVerticalBlockBorderWrapper"],
 div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] [data-testid="stPlotlyChart"]) {
     border-radius: 6px; border: 2px solid __OUTLINE__ !important; background: __PANEL__; }
@@ -358,22 +368,33 @@ elif page == "Where":
 
     # 7. map of a sample of accident locations (the main picture of place, so it comes first)
     sample = d["sample"]
-    fig = px.scatter_map(sample, lat="Start_Lat", lon="Start_Lng", color=sample["Severity"].astype(str),
-                         color_discrete_map={str(k): v for k, v in SEV_COLORS.items()},
-                         category_orders={"color": ["1", "2", "3", "4"]},
-                         hover_data={"County": True, "Duration_min": ":.0f"},
-                         zoom=5, center=dict(lat=36.8, lon=-119.6), opacity=0.6,
-                         title="Accident locations (random sample of up to 15,000)",
-                         labels={"color": "Severity"})
-    fig.update_layout(map_style="carto-darkmatter" if DARK else "carto-positron")
-    # draw the dots under the map's place and water names so that the labels stay readable
-    fig.update_traces(below="waterway_label", marker=dict(size=4, opacity=0.5))
-    card(c1, fig, "Zoom and pan with the mouse; hover over a point for county and duration.", 520)
+    SEV_ICON = {1: "🟢 1", 2: "🔵 2", 3: "🟠 3", 4: "🔴 4"}
+    with c1.container(border=True):
+        # clickable severity buttons instead of the small legend dots
+        picked = st.pills("Show severity (click to turn on or off)", options=[1, 2, 3, 4], default=[1, 2, 3, 4],
+                          selection_mode="multi", format_func=lambda k: SEV_ICON[k], key="map_sev")
+        shown = sample[sample["Severity"].isin(picked or [1, 2, 3, 4])]
+        fig = px.scatter_map(shown, lat="Start_Lat", lon="Start_Lng", color=shown["Severity"].astype(str),
+                             color_discrete_map={str(k): v for k, v in SEV_COLORS.items()},
+                             category_orders={"color": ["1", "2", "3", "4"]},
+                             hover_data={"County": True, "Duration_min": ":.0f"},
+                             zoom=5, center=dict(lat=36.8, lon=-119.6), opacity=0.6,
+                             title="Accident locations (random sample of up to 15,000)",
+                             labels={"color": "Severity"})
+        fig.update_layout(map_style="carto-darkmatter" if DARK else "carto-positron", showlegend=False)
+        # draw the dots under the map's place and water names so that the labels stay readable
+        fig.update_traces(below="waterway_label", marker=dict(size=4, opacity=0.5))
+        fig.update_layout(height=470, margin=dict(l=10, r=10, t=54, b=10), template=PLOT_TEMPLATE,
+                          paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                          font=dict(family=BODY_FONT, size=12),
+                          title=dict(x=0, xanchor="left", font=dict(family=HEAD_FONT, size=16)))
+        st.plotly_chart(fig, width="stretch", theme=None)
+        st.caption("Zoom and pan with the mouse; hover over a point for county and duration.")
 
     # 5. bar chart: top counties
     fig = px.bar(d["top"], x="Accidents", y="County", orientation="h", title="Top 10 counties by accidents")
     fig.update_traces(marker_color=BLUE)
-    card(c2, fig, "A few large counties account for most accidents; Los Angeles alone has more than a quarter.", 520)
+    card(c2, fig, "A few large counties account for most accidents; Los Angeles alone has more than a quarter.", 600)
 
     # 6. bar chart: share of severity 3-4 by county (flagged county excluded, small counties excluded)
     if d["severe"].empty:
