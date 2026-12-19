@@ -16,7 +16,8 @@ try:
     THEME = st.context.theme.type or "light"
 except Exception:
     THEME = "light"
-DARK = THEME == "dark"
+st.session_state.setdefault("dark", THEME == "dark")   # first visit: follow the viewer's theme
+DARK = bool(st.session_state["dark"])                    # afterwards: the switch in the sidebar decides
 PLOT_TEMPLATE = "plotly_dark" if DARK else "plotly_white"
 
 # ---------------------------------------------------------- look & feel ----
@@ -109,7 +110,42 @@ header[data-testid=stHeader] { background: transparent; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
 """
-for key, value in TOKENS.items():
+# Streamlit cannot switch its own theme from Python, so the in-app switch repaints the page with these colours.
+P = ({"BG": "#0E1117", "TEXT": "#FAFAFA", "SIDE": "#161B22", "FIELD": "#262730", "MUTED2": "#9AA5B1"} if DARK else
+     {"BG": "#FFFFFF", "TEXT": "#1F2933", "SIDE": "#F6F7F9", "FIELD": "#EEF1F5", "MUTED2": "#5B6672"})
+CSS += """
+<style>
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] { background: __BG__; color: __TEXT__; }
+[data-testid="stSidebar"], [data-testid="stSidebarContent"] { background: __SIDE__; }
+.stApp :is(h1, h2, h3, h4, p, label, li, [data-testid="stMetricValue"], [data-testid="stMarkdownContainer"]) { color: __TEXT__; }
+.stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] p,
+.stApp [data-testid="stMetricLabel"] p, [data-testid="stRadio"] label div[data-testid="stCaptionContainer"] p { color: __MUTED2__; }
+.stApp .hero h1, .stApp .hero p, .stApp .hero .badges span { color: #fff !important; }
+.stApp .hero p { color: #D5DBE1 !important; }
+.stApp .app-topbar, .stApp .app-footer { color: __TEXT__; }
+.stApp .app-topbar .pg { color: __YELLOW__; }
+[data-baseweb="select"] > div, [data-baseweb="input"], [data-baseweb="base-input"], [data-testid="stDateInput"] input {
+    background: __FIELD__ !important; color: __TEXT__ !important; }
+[data-baseweb="select"] svg, [data-testid="stDateInput"] svg, [data-testid="stHeader"] svg { color: __TEXT__; fill: __TEXT__; }
+[data-baseweb="tag"] { background: #3b6ea5 !important; color: #fff !important; }
+div[data-baseweb="popover"] > div, div[data-baseweb="popover"] ul, div[data-baseweb="menu"], div[data-baseweb="calendar"] {
+    background: __FIELD__ !important; color: __TEXT__ !important; }
+div[data-baseweb="popover"] li, div[data-baseweb="popover"] [role="option"], div[data-baseweb="calendar"] * { color: __TEXT__; }
+[data-testid="stDateInputField"], [data-testid="stMultiSelect"] div:has(> [data-testid="stMultiSelectTagsContainer"]),
+[data-testid="stSelectbox"] div:has(> div > input), [data-testid="stMultiSelect"] input, [data-testid="stDateInputField"] input {
+    background: __FIELD__ !important; color: __TEXT__ !important; }
+[data-testid="stSidebarCollapseButton"] *, [data-testid="stExpandSidebarButton"] *, [data-testid="stToolbar"] * { color: __TEXT__; }
+[data-testid="stSidebar"] input, [data-testid="stSidebar"] [data-testid="stDateInputField"] *,
+[data-testid="stSidebar"] [data-testid="stMultiSelect"] svg { color: __TEXT__ !important; -webkit-text-fill-color: __TEXT__; fill: __TEXT__; }
+[data-testid="stSidebar"] input::placeholder { color: __MUTED2__ !important; -webkit-text-fill-color: __MUTED2__; opacity: 1; }
+[data-testid="stSidebar"] [data-baseweb="tag"] * { color: #fff !important; -webkit-text-fill-color: #fff; }
+[data-testid="stMultiSelectDropdown"], [data-testid="stSelectboxDropdown"], [role="listbox"] { background: __FIELD__ !important; }
+[role="listbox"] [role="option"], [role="listbox"] [role="option"] * { color: __TEXT__ !important; }
+[role="listbox"] [role="option"][aria-selected="true"], [role="listbox"] [role="option"]:hover { background: rgba(128,128,128,.25) !important; }
+.stApp [data-testid="stAlert"] p { color: inherit; }
+</style>
+"""
+for key, value in {**TOKENS, **P}.items():
     CSS = CSS.replace("__" + key + "__", value)
 st.markdown(CSS, unsafe_allow_html=True)
 
@@ -125,7 +161,7 @@ def card(col, fig, caption=None, height=360):
     fig.update_xaxes(gridcolor="rgba(128,128,128,.25)")
     fig.update_yaxes(gridcolor="rgba(128,128,128,.25)")
     with col.container(border=True):
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, width="stretch", theme=None)
         if caption:
             st.caption(caption)
 
@@ -147,6 +183,7 @@ def load_data() -> pd.DataFrame:
 df = load_data()
 
 # ------------------------------------------------------------- sidebar ----
+st.sidebar.toggle("Dark mode", key="dark", help="Switch the dashboard between light and dark colours.")
 st.sidebar.title("Filters")
 st.sidebar.caption("Filters apply to every page.")
 
