@@ -278,3 +278,7 @@ else:
     fig = px.scatter(sc, x="Temperature(F)", y="Humidity(%)", color="Visibility(mi)", opacity=0.5,
                      color_continuous_scale="Viridis", title="Temperature vs humidity (sample of up to 8,000)")
     card(st, fig, "Hotter air tends to be drier (correlation about -0.63); low visibility goes with high humidity.", 420)
+
+
+# ---------------------------------------------------------------- FOOTER -
+st.markdown("<style>.block-container{padding-bottom:6rem;}.app-footer{position:fixed;left:0;right:0;bottom:0;z-index:90;padding:0.45rem 1rem;text-align:center;font-size:0.78rem;line-height:1.4;background:rgba(128,128,128,0.14);backdrop-filter:blur(8px);border-top:1px solid rgba(128,128,128,0.3);}body:has([data-testid=stSidebar][aria-expanded=true]) .app-footer{left:300px;}.app-footer a{color:inherit;text-decoration:underline;}</style><div class='app-footer'><b>Abdalfatah S. A. Salhab</b> &middot; CCS3133 Information Visualisation &middot; Purpose: help traffic-safety planners explore when, where and why accidents disrupt traffic in California (2022&ndash;2023)<br>Data: US Accidents (Moosavi et al., 2019), CC BY-NC-SA 4.0 &middot; Severity measures traffic delay, not injuries &middot; <a href='https://github.com/iABUSAMI/ca-accidents-dashboard' target='_blank'>Source code</a></div>", unsafe_allow_html=True)
