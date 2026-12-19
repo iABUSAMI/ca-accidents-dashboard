@@ -85,6 +85,8 @@ div[data-testid="stMetricLabel"] p { color: __MUTED__; font-size: .85rem; }
 div[data-testid="stMetricValue"] { font-weight: 800; font-size: 2rem; }
 
 /* chart cards */
+/* hide a chart tooltip that stays on screen after the pointer has left the chart */
+div[data-testid="stPlotlyChart"]:not(:hover) .hoverlayer { display: none !important; }
 div[data-testid="stVerticalBlockBorderWrapper"],
 div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] [data-testid="stPlotlyChart"]) {
     border-radius: 6px; border: 2px solid __OUTLINE__ !important; background: __PANEL__; }
