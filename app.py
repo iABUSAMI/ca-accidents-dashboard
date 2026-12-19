@@ -170,6 +170,21 @@ def card(col, fig, caption=None, height=360):
             st.caption(caption)
 
 
+# Dark grey base map for dark mode: CARTO's dark tiles with the black lifted to dark grey (plain "darkmatter" is nearly black).
+# The tile address can be replaced (used only for testing without internet access).
+import os
+DARK_TILES = os.environ.get("MAP_TILES", "https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png")
+DARK_MAP_STYLE = {
+    "version": 8,
+    "sources": {"base": {"type": "raster", "tiles": [DARK_TILES], "tileSize": 256,
+                         "attribution": "&copy; OpenStreetMap contributors &copy; CARTO"}},
+    "layers": [
+        {"id": "bg", "type": "background", "paint": {"background-color": "#3a4047"}},
+        {"id": "base", "type": "raster", "source": "base",
+         "paint": {"raster-brightness-min": 0.22, "raster-brightness-max": 1, "raster-contrast": 0.1}},
+    ],
+}
+
 BLUE, ORANGE, RED = "#3b6ea5", "#e8a33d", "#c0392b"
 SEV_COLORS = {1: "#2a9d8f", 2: BLUE, 3: ORANGE, 4: RED}
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -363,7 +378,7 @@ elif page == "Where":
                          zoom=5, center=dict(lat=36.8, lon=-119.6), opacity=0.6,
                          title="Accident locations (random sample of up to 15,000)",
                          labels={"color": "Severity"})
-    fig.update_layout(map_style="carto-positron")      # the map stays light in both colour modes
+    fig.update_layout(map_style=DARK_MAP_STYLE if DARK else "carto-positron")
     card(c1, fig, "Zoom and pan with the mouse; hover over a point for county and duration.", 520)
 
     # 5. bar chart: top counties
